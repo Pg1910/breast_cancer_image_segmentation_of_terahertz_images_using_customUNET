@@ -1,0 +1,98 @@
+[
+ {
+  "name": "bus_0323-s",
+  "pathology": "benign",
+  "histology": "intraductal papilloma",
+  "birads": "4"
+ },
+ {
+  "name": "bus_0590-l",
+  "pathology": "benign",
+  "histology": "fibroadenoma",
+  "birads": "2"
+ },
+ {
+  "name": "bus_0221-l",
+  "pathology": "benign",
+  "histology": "fibroadenoma",
+  "birads": "3"
+ },
+ {
+  "name": "bus_1029-l",
+  "pathology": "benign",
+  "histology": "hyperplasia",
+  "birads": "3"
+ },
+ {
+  "name": "bus_0418-r",
+  "pathology": "benign",
+  "histology": "fibroadenoma",
+  "birads": "2"
+ },
+ {
+  "name": "bus_0742-s",
+  "pathology": "benign",
+  "histology": "fibroadenoma",
+  "birads": "4"
+ },
+ {
+  "name": "bus_0696-s",
+  "pathology": "benign",
+  "histology": "fibroadenoma",
+  "birads": "3"
+ },
+ {
+  "name": "bus_0108-l",
+  "pathology": "benign",
+  "histology": "proliferative lesions",
+  "birads": "4"
+ },
+ {
+  "name": "bus_0123-r",
+  "pathology": "malignant",
+  "histology": "invasive ductal carcinoma",
+  "birads": "5"
+ },
+ {
+  "name": "bus_0235-l",
+  "pathology": "malignant",
+  "histology": "invasive ductal carcinoma",
+  "birads": "4"
+ },
+ {
+  "name": "bus_1017-l",
+  "pathology": "malignant",
+  "histology": "invasive ductal carcinoma",
+  "birads": "5"
+ },
+ {
+  "name": "bus_0509-l",
+  "pathology": "malignant",
+  "histology": "invasive ductal carcinoma",
+  "birads": "4"
+ },
+ {
+  "name": "bus_0451-l",
+  "pathology": "malignant",
+  "histology": "invasive ductal carcinoma",
+  "birads": "5"
+ },
+ {
+  "name": "bus_1037-r",
+  "pathology": "malignant",
+  "histology": "invasive ductal carcinoma",
+  "birads": "5"
+ },
+ {
+  "name": "bus_1022-r",
+  "pathology": "malignant",
+  "histology": "invasive ductal carcinoma",
+  "birads": "5"
+ },
+ {
+  "name": "bus_0173-r",
+  "pathology": "malignant",
+  "histology": "invasive ductal carcinoma",
+  "birads": "4"
+ }
+]
