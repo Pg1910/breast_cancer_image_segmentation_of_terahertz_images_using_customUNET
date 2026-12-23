@@ -156,7 +156,7 @@ async function outlineOnServer(file, which) {
 }
 
 function ownView() {
-  const note = el("p", {}, TEXT[kind].own + (saved ? "Your image stays on this device. The first time, the network has to load (about 26 MB)." : "The outline is drawn on this computer. The image is not stored."));
+  const note = el("p", {}, TEXT[kind].own + (saved ? "Your image stays on this device. The first time, the network has to load (about 14 MB)." : "The outline is drawn on this computer. The image is not stored."));
   const label = el("label", { for: "file" }, "Use your own image");
   const input = el("input", { type: "file", id: "file", accept: `image/png,image/jpeg,image/bmp,image/webp${saved ? "" : ",image/tiff"}` });
   input.addEventListener("change", async () => {
