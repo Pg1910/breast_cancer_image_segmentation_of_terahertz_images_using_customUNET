@@ -5,7 +5,7 @@ This project trains a neural network to draw an outline around the part of a bre
 - **Ultrasound**, where it outlines the lesion.
 - **Terahertz scans** of tissue samples, where it outlines the area with a strong signal. Terahertz waves sit between microwaves and infrared light, and are being studied as a way to look at tissue without X-rays.
 
-**[Try it in your browser](https://pg1910.github.io/breast_cancer_image_segmentation_of_terahertz_images_using_customUNET/)**, there is nothing to install. You can look through the examples or use an image of your own. Your image stays on your device.
+**[Try it in your browser](https://pg1910.github.io/Bcancer_seg_customUNET/)**, there is nothing to install. You can look through the examples or use an image of your own. Your image stays on your device.
 
 ![The app with an ultrasound image. The network's outline and the radiologist's outline almost overlap.](screenshot.png)
 

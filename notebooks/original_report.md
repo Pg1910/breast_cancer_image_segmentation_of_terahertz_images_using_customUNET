@@ -1,6 +1,6 @@
 > **This is the first report of the project, from February 2025.** It is kept as a record. Its scores (Dice 0.8166, IoU 0.7534) should not be quoted: turned and flipped copies of the same scan were in both the training and the test set, and the masks came from a colour rule that also marked the colour bar. The current results are in the [README](../README.md).
 
-# breast_cancer_image_segmentation_of_terahertz_images_using_customUNET
+# Bcancer_seg_customUNET
 
 ## A Comprehensive Pipeline Report
 
