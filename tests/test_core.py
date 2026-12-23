@@ -1,11 +1,13 @@
 """Scores, training pictures and the patient split."""
 import numpy as np
+import pytest
 import torch
 
-from breastseg import thz, ultrasound
+from breastseg import browser, thz, ultrasound
 from breastseg.metrics import scores, summarise
 from breastseg.model import UNet, combined_loss
 from breastseg.predict import shapes
+from breastseg.train import to_tensor
 
 
 def square(a, b, n=64):
@@ -80,3 +82,19 @@ def test_shapes_follow_the_mask():
     out = shapes(square(10, 40))
     assert len(out) == 1 and {tuple(p) for p in out[0]} == {(10, 10), (10, 39), (39, 39), (39, 10)}
     assert shapes(np.zeros((50, 50), bool)) == []
+
+
+def test_the_online_copy_uses_the_same_network(monkeypatch):
+    """The network for the browser gives the same probabilities as the one in Python."""
+    pytest.importorskip("onnxscript")
+    onnx = pytest.importorskip("onnx")
+    from onnx.reference import ReferenceEvaluator
+
+    small = UNet(base=2).eval()
+    monkeypatch.setattr(browser, "load_model", lambda kind: small)
+    net = ReferenceEvaluator(onnx.load_from_string(browser.to_onnx("ultrasound")))
+    picture = np.random.default_rng(0).integers(0, 256, (1, 256, 256), np.uint8)
+    x = to_tensor(picture)
+    expected = (torch.sigmoid(small(x)) + torch.sigmoid(small(x.flip(3))).flip(3)) / 2
+    got = net.run(None, {"picture": x.numpy()})[0]
+    assert np.abs(got - expected.detach().numpy()).max() < 0.01

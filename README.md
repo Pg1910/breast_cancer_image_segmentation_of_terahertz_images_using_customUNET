@@ -1,41 +1,71 @@
 # Breast Image Segmentation
 
-A custom U-Net that outlines regions in two kinds of breast images, with a small web app to look at the results.
+This project trains a neural network to draw an outline around the part of a breast image that matters. It works on two kinds of images:
 
-- **Ultrasound:** outlines the lesion. Tested against outlines drawn by radiologists.
-- **Terahertz:** outlines the area with a strong signal in scans of tissue samples.
+- **Ultrasound**, where it outlines the lesion.
+- **Terahertz scans** of tissue samples, where it outlines the area with a strong signal. Terahertz waves sit between microwaves and infrared light, and are being studied as a way to look at tissue without X-rays.
 
-![The app, showing an ultrasound image with the network's outline and the radiologist's outline](screenshot.png)
+**[Try it in your browser](https://pg1910.github.io/breast_cancer_image_segmentation_of_terahertz_images_using_customUNET/)**, there is nothing to install. You can look through the examples or use an image of your own. Your image stays on your device.
 
-## Results
+![The app with an ultrasound image. The network's outline and the radiologist's outline almost overlap.](screenshot.png)
 
-The network is always tested on patients or tissue samples that it did not see in training. The range in brackets is the 95% confidence interval.
+## How well does it work?
 
-| Test | Method | Dice | IoU |
-| --- | --- | --- | --- |
-| Ultrasound, 1,875 images of 1,064 patients | Threshold, no learning | 0.41 (0.39 to 0.42) | 0.31 (0.30 to 0.33) |
-| | **This network** | **0.83 (0.82 to 0.84)** | **0.75 (0.73 to 0.76)** |
-| Terahertz, 42 scans of 9 tissue samples | Colour rule of the first version | 0.56 (0.45 to 0.65) | 0.45 (0.36 to 0.53) |
-| | **This network** | **0.73 (0.66 to 0.77)** | **0.61 (0.52 to 0.65)** |
+I only count images the network had never seen. A patient whose images were used for training is never used for testing.
 
-Half of the ultrasound images score above 0.91. Benign lesions (0.86) are outlined better than malignant ones (0.77), and in 45 of the 1,875 images the network missed the lesion completely.
+The score is called Dice. It compares two outlines: 1 means they are identical, 0 means they don't touch.
 
-- **Ultrasound** uses the public [BUS-BRA](https://doi.org/10.1002/mp.16812) dataset and the five-part test split published with it. In each round, one eighth of the remaining patients is held back to choose the best weights. Images of one patient are never in two parts.
-- **Terahertz** leaves out one tissue sample at a time. The reference is computed: the area where the signal is above 70% of the scan's own scale. No pathologist has marked these scans, so the score says how well the network finds strong signal, not cancer.
-- The comparison methods use no learning. For ultrasound it is the largest dark area near the upper middle (Otsu threshold), with its settings tuned on 80 training images. For terahertz it is the colour rule that made the masks in the first version of this project.
+| | Simple method without learning | This network |
+| --- | --- | --- |
+| Ultrasound (1,875 images of 1,064 patients) | 0.41 | **0.83** |
+| Terahertz (42 scans of 9 tissue samples) | 0.56 | **0.73** |
 
-## Run it
+A few things the averages hide:
 
-You need Python 3.10 or newer. A graphics card is not needed to use the app.
+- Benign lesions (0.86) are outlined better than malignant ones (0.77).
+- In 45 of the 1,875 ultrasound images, the network missed the lesion completely. Image 16 in the app is one of them.
+- The ultrasound outlines were drawn by radiologists. Nobody has marked the terahertz scans, so there the reference is calculated: it is the area where the signal is above 70% of the scan's scale. That score says how well the network finds strong signal. It says nothing about cancer.
+- Nine tissue samples is very little. The terahertz score could be anywhere from 0.66 to 0.77.
+
+An earlier version of this project reported 0.82 for terahertz. That was too high, because turned and flipped copies of the same scan had ended up in both the training and the test images.
+
+The Benchmark page of the app has the full tables.
+
+## Run it on your computer
+
+You need [Python](https://www.python.org/downloads/) 3.10 or newer. A graphics card is not needed.
+
+1. Download this repository (green **Code** button, then **Download ZIP**) and unzip it.
+2. On Windows, double-click `start.bat`. On a Mac or Linux, run `sh start.sh` in the folder.
+
+The first start installs what the app needs, which takes a few minutes. After that it opens in your browser at http://127.0.0.1:8001.
+
+If you prefer to do it by hand:
 
 ```
 pip install -r requirements.txt
 python -m breastseg
 ```
 
-Then open http://127.0.0.1:8001. You can look through the examples or use your own image. Images stay on your computer and are not stored.
+## How it works
 
-## Train it again
+The network is a U-Net, a design that is widely used for medical images. One half shrinks the image step by step to understand what is in it, and the other half builds it back up to decide, pixel by pixel, what belongs inside the outline. I added dilated convolutions in the middle, so that the network looks at a wider area at once. It has 5.6 million weights and works on images of 256 x 256 pixels.
+
+The online version runs the same network inside your browser. In a check on 18 images, its outlines matched the Python version by 99.5% on average.
+
+| Folder | What is in it |
+| --- | --- |
+| `breastseg/` | The network, the training and the app's server |
+| `web/` | The page you see |
+| `data/` | The terahertz scans and 16 ultrasound examples |
+| `weights/` | The trained networks |
+| `results/` | The scores, down to every single image |
+| `notebooks/` | My first notebook and report, from February 2025 |
+| `tests/` | Automatic checks |
+
+## Train it yourself
+
+The terahertz scans are included. The ultrasound images are a free download from [Zenodo](https://zenodo.org/records/8231412).
 
 ```
 python -m breastseg.train terahertz --steps 1000
@@ -43,35 +73,25 @@ python -m breastseg.train ultrasound --busbra path/to/BUSBRA --epochs 40
 python -m breastseg.samples --busbra path/to/BUSBRA
 ```
 
-On a laptop with a 4 GB graphics card (RTX 3050) this took about 25 minutes for terahertz and 50 minutes for ultrasound. BUS-BRA can be downloaded from [Zenodo](https://zenodo.org/records/8231412). The terahertz scans are already in `data/terahertz`.
+On my laptop (RTX 3050 with 4 GB) this took about 25 minutes for terahertz and 50 minutes for ultrasound.
 
-Tests: `pip install -r requirements-dev.txt`, then `python -m pytest`.
+To run the tests, and to update the online version:
 
-## How it works
+```
+pip install -r requirements-dev.txt ghp-import
+python -m pytest
+python -m breastseg.export
+ghp-import --no-jekyll --push site
+```
 
-The network is a U-Net with dilated convolutions in the middle, which let it see a wide area without losing detail. It has 5.6 million weights and takes a 256 x 256 picture. The loss is 0.4 cross-entropy + 0.4 Dice + 0.2 IoU.
+## About the data
 
-| Path | What it holds |
-| --- | --- |
-| `breastseg/model.py` | The network and the loss |
-| `breastseg/train.py` | Training and cross-validation |
-| `breastseg/thz.py`, `ultrasound.py` | The two datasets |
-| `breastseg/server.py`, `web/` | The app |
-| `results/` | The measured scores, for every image |
-| `docs/` | A copy of the app that needs no server |
-| `notebooks/` | The original notebook and report |
+The ultrasound images come from BUS-BRA, a public dataset by W. Gómez-Flores, M. J. Gregorio-Calas and W. C. de Albuquerque Pereira ([Medical Physics, 2024](https://doi.org/10.1002/mp.16812)). Its licence is in `data/ultrasound/LICENSE.txt`. The images come from one country and four types of scanner, so results on other equipment may be lower.
 
-## The terahertz scans
+The original terahertz files are not public. I recovered 42 scans from the pictures in my notebook, by straightening each one and turning its colours back into signal values. Training also uses simulated scans, but testing never does.
 
-The original scan files are not public. The 42 scans here were recovered from the pictures in the notebook: each one was straightened and its colours were turned back into signal values with its own colour bar. The network is trained and scored on the pictures as they are in the notebook, which are turned and mirrored. The app shows them upright. They come from 9 tissue samples. Simulated scans are added in training, but never in testing.
+The headings use the font Libre Baskerville (licence in `web/fonts`).
 
-The first version of this project reported a Dice score of 0.82. That number was too high, because turned and flipped copies of the same scan were in both the training and the test set. It is replaced by the results above. The first version is kept in the [`first-version`](../../tree/first-version) branch.
+## Please note
 
-## Limits
-
-This is a research demonstration, not a medical device. It has not been tested in a clinic and must not be used for diagnosis. The ultrasound images come from one country and four types of scanner, so results on other equipment may be lower.
-
-## Credits
-
-Ultrasound images: W. Gómez-Flores, M. J. Gregorio-Calas and W. C. de Albuquerque Pereira, "BUS-BRA: A breast ultrasound dataset for assessing computer-aided diagnosis systems", *Medical Physics*, 2024. The licence is in `data/ultrasound/LICENSE.txt`.
-Headings are set in Libre Baskerville (SIL Open Font License, in `web/fonts`).
+This is a research project and not a medical device. It has not been tested in a clinic. Please don't use it to make decisions about anyone's health.

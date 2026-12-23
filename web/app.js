@@ -1,7 +1,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const saved = Boolean(window.SAVED_COPY); // True in the exported copy, which has no server behind it.
+const saved = Boolean(window.SAVED_COPY); // True in the online copy, which has no server behind it.
 const NS = "http://www.w3.org/2000/svg";
 let samples = null;
 let kind = "ultrasound";
@@ -15,7 +15,7 @@ const TEXT = {
     region: "lesion",
     share: "image",
     explain: "Overlap (Dice) is 100% when the two outlines are identical. The network was trained on other patients.",
-    own: "The outline is drawn on this computer. The image is not stored.",
+    own: "",
   },
   terahertz: {
     about: (n) => `${n} terahertz scans of tissue samples. Red is a strong signal. Each outline comes from a network that never saw that sample.`,
@@ -23,7 +23,7 @@ const TEXT = {
     region: "strong signal",
     share: "scan",
     explain: "Overlap (Dice) is 100% when the two outlines are identical. The reference is the area above 70% of the scan's own scale. It shows signal strength, not a diagnosis.",
-    own: "Use a scan drawn with a blue to red colour scale. The outline is drawn on this computer. The image is not stored.",
+    own: "Use a scan drawn with a blue to red colour scale. ",
   },
 };
 
@@ -96,11 +96,69 @@ function numbersView(s) {
   return el("table", { class: "numbers" }, el("tbody", {}, rows));
 }
 
+/** The picture as red, green and blue values. Transparent parts become white. */
+async function readPicture(file) {
+  let picture;
+  try {
+    picture = await createImageBitmap(file);
+  } catch {
+    throw new Error("This file is not a picture that can be read. Use PNG, JPEG, BMP or WebP.");
+  }
+  const { width, height } = picture;
+  if (Math.max(width, height) > 6000) throw new Error("The picture is too large. The longest side can be 6000 pixels.");
+  if (Math.min(width, height) < 32) throw new Error("The picture is too small. Each side needs at least 32 pixels.");
+  const s = Math.min(1, 2048 / Math.max(width, height)), w = Math.round(width * s), h = Math.round(height * s);
+  const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
+  const c = canvas.getContext("2d", { willReadFrequently: true });
+  c.fillStyle = "#fff";
+  c.fillRect(0, 0, w, h);
+  c.drawImage(picture, 0, 0, w, h);
+  const rgba = c.getImageData(0, 0, w, h).data, rgb = new Uint8Array(w * h * 3);
+  for (let i = 0; i < w * h; i++) rgb.set(rgba.subarray(4 * i, 4 * i + 3), 3 * i);
+  return { rgb, w, h, width, height };
+}
+
+let worker = null;
+let asks = 0;
+
+/** Without a server, the network runs in the browser. See worker.js. */
+async function outlineHere(file, which) {
+  const p = await readPicture(file);
+  worker ||= new Worker("worker.js");
+  const id = ++asks;
+  const d = await new Promise((done, fail) => {
+    const failed = () => { worker = null; fail(new Error("The network could not be loaded. Check your connection, then try again.")); };
+    worker.addEventListener("error", failed, { once: true });
+    worker.addEventListener("message", function answer({ data }) {
+      if (data.id !== id) return;
+      worker.removeEventListener("message", answer);
+      worker.removeEventListener("error", failed);
+      if (data.error) { console.warn(data.error); failed(); } else done(data.result);
+    });
+    worker.postMessage({ id, kind: which, rgb: p.rgb, width: p.w, height: p.h }, [p.rgb.buffer]);
+  });
+  const fx = p.width / p.w, fy = p.height / p.h;
+  return { ...d, width: p.width, height: p.height, model: d.model.map((l) => l.map(([x, y]) => [x * fx, y * fy])) };
+}
+
+async function outlineOnServer(file, which) {
+  const form = new FormData();
+  form.append("picture", file);
+  let r;
+  try {
+    r = await fetch(`api/outline/${which}`, { method: "POST", body: form });
+  } catch {
+    throw new Error("The app is not responding. Check that it is still running, then try again.");
+  }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof d.detail === "string" ? d.detail : "The image could not be read.");
+  return d;
+}
+
 function ownView() {
-  if (saved) return null;
-  const note = el("p", {}, TEXT[kind].own);
+  const note = el("p", {}, TEXT[kind].own + (saved ? "Your image stays on this device. The first time, the network has to load (about 26 MB)." : "The outline is drawn on this computer. The image is not stored."));
   const label = el("label", { for: "file" }, "Use your own image");
-  const input = el("input", { type: "file", id: "file", accept: "image/png,image/jpeg,image/bmp,image/tiff,image/webp" });
+  const input = el("input", { type: "file", id: "file", accept: `image/png,image/jpeg,image/bmp,image/webp${saved ? "" : ",image/tiff"}` });
   input.addEventListener("change", async () => {
     const file = input.files[0];
     if (!file) return;
@@ -108,16 +166,7 @@ function ownView() {
     label.setAttribute("aria-disabled", "true");
     label.textContent = "Drawing the outline";
     try {
-      const form = new FormData();
-      form.append("picture", file);
-      let r;
-      try {
-        r = await fetch(`api/outline/${asked}`, { method: "POST", body: form });
-      } catch {
-        throw new Error("The app is not responding. Check that it is still running, then try again.");
-      }
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(typeof d.detail === "string" ? d.detail : "The image could not be read.");
+      const d = await (saved ? outlineHere : outlineOnServer)(file, asked);
       if (kind !== asked) return;
       document.querySelectorAll("#names a").forEach((a) => a.removeAttribute("aria-current"));
       shown = null;
