@@ -9,3 +9,6 @@ venv/
 data/busbra/
 weights/_*
 results/_*
+
+# The online copy, written by breastseg/export.py
+site/
