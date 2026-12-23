@@ -1,0 +1,122 @@
+@font-face {
+  font-family: "Libre Baskerville";
+  src: url("fonts/libre-baskerville.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root {
+  --text: #1c1c1c;
+  --quiet: #595959;
+  --line: #d4d4d4;
+  --blue: #1f3a5f;
+  --tint: #f3f5f8;
+  --bad: #8a1f11;
+  --model: #ffb000;
+  --reference: #4fc3f7;
+  --title: "Libre Baskerville", Baskerville, Georgia, "Times New Roman", serif;
+  --body: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; color: var(--text); background: #fff; font: 16px/1.55 var(--body); }
+h1, h2 { font-family: var(--title); font-weight: 700; line-height: 1.3; margin: 0; text-wrap: balance; }
+h2 { font-size: 1.375rem; }
+p { margin: 0; }
+a { color: var(--blue); }
+a, button { text-underline-offset: 0.18em; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+.top { display: flex; align-items: baseline; gap: 2.5rem; padding: 1.25rem 2rem; border-bottom: 1px solid var(--line); }
+.top h1 { font-size: 1.25rem; }
+.top h1 a { color: inherit; text-decoration: none; }
+nav { display: flex; gap: 1.5rem; }
+nav a { text-decoration: none; padding: 0.25rem 0; border-bottom: 2px solid transparent; }
+nav a[aria-current] { border-color: var(--blue); }
+
+#images { display: grid; grid-template-columns: 17rem minmax(0, 1fr); min-height: calc(100vh - 9rem); }
+.list { border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+#about { padding: 1.25rem; font-size: 0.875rem; color: var(--quiet); }
+#names { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); overflow-y: auto; max-height: 40rem; }
+#names a { display: grid; grid-template-columns: 3.25rem 1fr; gap: 0.875rem; align-items: center; padding: 0.5rem 1.25rem; border-bottom: 1px solid var(--line); text-decoration: none; color: inherit; font-size: 0.9375rem; line-height: 1.4; }
+#names a:hover { background: var(--tint); }
+#names a[aria-current] { background: var(--tint); box-shadow: inset 3px 0 var(--blue); }
+#names img { width: 3.25rem; height: 3.25rem; object-fit: cover; display: block; background: #000; }
+#names span span { display: block; color: var(--quiet); font-size: 0.8125rem; }
+
+.view { padding: 1.5rem 2rem 2.5rem; }
+.view .detail { color: var(--quiet); margin-top: 0.25rem; }
+.work { display: grid; grid-template-columns: minmax(0, 34rem) minmax(15rem, 22rem); gap: 2.5rem; margin-top: 1.25rem; align-items: start; }
+.picture { position: relative; background: #000; line-height: 0; }
+.picture.light { background: #fff; border: 1px solid var(--line); }
+.picture img { width: 100%; height: auto; display: block; }
+.picture svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.picture path { fill: none; vector-effect: non-scaling-stroke; stroke-width: 2.25; stroke-linejoin: round; }
+.picture path.under { stroke: #000; stroke-width: 4.5; opacity: 0.55; }
+.picture path.model { stroke: var(--model); }
+.picture path.reference { stroke: var(--reference); stroke-dasharray: 5 4; }
+
+.keys { border: 0; padding: 0; margin: 0 0 1.25rem; }
+.keys label { display: flex; align-items: center; gap: 0.625rem; padding: 0.3125rem 0; cursor: pointer; }
+.keys input { width: 1rem; height: 1rem; margin: 0; accent-color: var(--blue); }
+.keys svg { width: 1.875rem; height: 0.75rem; background: #333; }
+.keys line { stroke-width: 2.5; }
+
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 0.9375rem; }
+caption { text-align: left; color: var(--quiet); font-size: 0.875rem; padding-bottom: 0.5rem; }
+th, td { text-align: right; padding: 0.5rem 0 0.5rem 1.25rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; }
+thead th { border-bottom-color: var(--text); vertical-align: bottom; }
+tbody th { font-weight: 400; }
+tr.ours th, tr.ours td { font-weight: 700; }
+td small { display: block; color: var(--quiet); font-weight: 400; font-size: 0.8125rem; white-space: nowrap; }
+.numbers td { white-space: nowrap; }
+.numbers tr:first-child > * { border-top: 1px solid var(--line); }
+.explain { margin-top: 0.875rem; font-size: 0.875rem; color: var(--quiet); }
+
+.own { margin-top: 1.75rem; }
+.own label { display: inline-block; padding: 0.5rem 1rem; color: #fff; background: var(--blue); border-radius: 2px; cursor: pointer; }
+.own input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.own input:focus-visible + label { outline: 2px solid var(--blue); outline-offset: 2px; }
+.own label[aria-disabled="true"] { opacity: 0.55; cursor: default; }
+.own p { margin-top: 0.5rem; font-size: 0.875rem; color: var(--quiet); }
+.own p.error, .error { color: var(--bad); }
+
+#benchmark { max-width: 56rem; padding: 2rem 2rem 3rem; }
+#benchmark section { margin-top: 2.75rem; }
+#benchmark h2 + p { margin-top: 0.5rem; max-width: 42rem; }
+.scroll { overflow-x: auto; margin-top: 1rem; }
+.notes { margin: 1rem 0 0; padding-left: 1.125rem; max-width: 42rem; }
+.notes li { margin-bottom: 0.375rem; }
+.spread { margin-top: 1.5rem; max-width: 42rem; }
+.spread p { font-size: 0.875rem; color: var(--quiet); margin-bottom: 0.5rem; }
+.spread svg { display: block; width: 100%; height: auto; overflow: visible; }
+.spread rect { fill: var(--blue); }
+.spread text { font: 12px var(--body); fill: var(--quiet); }
+.spread line { stroke: var(--line); }
+
+footer { border-top: 1px solid var(--line); padding: 1rem 2rem 1.5rem; font-size: 0.8125rem; color: var(--quiet); }
+footer p { max-width: 60rem; }
+
+@media (max-width: 62rem) {
+  .work { grid-template-columns: minmax(0, 34rem); gap: 1.5rem; }
+}
+
+@media (max-width: 46rem) {
+  .top { flex-wrap: wrap; gap: 0.25rem 1.5rem; padding: 0.875rem 1rem; }
+  .top h1 { width: 100%; }
+  #images { display: block; }
+  .list { border-right: 0; border-bottom: 1px solid var(--line); }
+  #about { padding: 1rem; }
+  #names { display: flex; max-height: none; overflow-x: auto; }
+  #names li { flex: none; }
+  #names a { position: relative; grid-template-columns: 3.25rem; padding: 0.625rem 0.5rem; border-bottom: 3px solid transparent; }
+  #names a[aria-current] { box-shadow: none; border-color: var(--blue); }
+  #names a > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .view { padding: 1.25rem 1rem 2rem; }
+  #benchmark { padding: 1.25rem 1rem 2rem; }
+  th, td { padding-left: 0.875rem; }
+  footer { padding: 1rem; }
+}

@@ -1,7 +1,11 @@
 __pycache__/
+.pytest_cache/
 .DS_Store
 *.log
 venv/
-dataset/
-models/
+.venv/
 
+# The full ultrasound dataset, and the files written between training rounds
+data/busbra/
+weights/_*
+results/_*

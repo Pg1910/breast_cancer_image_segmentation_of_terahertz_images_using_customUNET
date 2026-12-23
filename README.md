@@ -1,200 +1,77 @@
-# breast_cancer_image_segmentation_of_terahertz_images_using_customUNET
+# Breast Image Segmentation
 
-## A Comprehensive Pipeline Report
+A custom U-Net that outlines regions in two kinds of breast images, with a small web app to look at the results.
 
-**Author:** Piyush Gupta  
-**Date:** February 24, 2025  
+- **Ultrasound:** outlines the lesion. Tested against outlines drawn by radiologists.
+- **Terahertz:** outlines the area with a strong signal in scans of tissue samples.
 
-## Abstract
+![The app, showing an ultrasound image with the network's outline and the radiologist's outline](screenshot.png)
 
-In this report, I describe my end-to-end pipeline for segmenting breast cancer images using a U-Net architecture. I began by converting EMF/Terahertz images to PNG, augmented the data to address the small dataset size, and designed a U-Net with dilated convolutions. I employed a combined loss function (BCE + Dice + IoU) to capture both pixel accuracy and region overlap. This report walks through the dataset setup, model implementation, training procedure, and final testing, where I obtained promising overlap metrics (Dice ≈ 0.8166, IoU ≈ 0.7534). In addition, I provide a detailed line-by-line explanation of my U-Net, discussing which parts are incremental versus standard extensions to the original 2015 U-Net.
+## Results
 
----
+The network is always tested on patients or tissue samples that it did not see in training. The range in brackets is the 95% confidence interval.
 
-## Contents
+| Test | Method | Dice | IoU |
+| --- | --- | --- | --- |
+| Ultrasound, 1,875 images of 1,064 patients | Threshold, no learning | 0.41 (0.39 to 0.42) | 0.31 (0.30 to 0.33) |
+| | **This network** | **0.83 (0.82 to 0.84)** | **0.75 (0.73 to 0.76)** |
+| Terahertz, 42 scans of 9 tissue samples | Colour rule of the first version | 0.56 (0.45 to 0.65) | 0.45 (0.36 to 0.53) |
+| | **This network** | **0.73 (0.66 to 0.77)** | **0.61 (0.52 to 0.65)** |
 
-1. [Introduction](#introduction)
-2. [Dataset Preparation and Exploration](#dataset-preparation-and-exploration)
-3. [Data Augmentation and Preprocessing](#data-augmentation-and-preprocessing)
-4. [Methodology and Architecture](#methodology-and-architecture)
-5. [Training the Model](#training-the-model)
-6. [Testing and Final Results](#testing-and-final-results)
-7. [Visualization of Predictions](#visualization-of-predictions)
-8. [Conclusion](#conclusion)
+Half of the ultrasound images score above 0.91. Benign lesions (0.86) are outlined better than malignant ones (0.77), and in 45 of the 1,875 images the network missed the lesion completely.
 
----
+- **Ultrasound** uses the public [BUS-BRA](https://doi.org/10.1002/mp.16812) dataset and the five-part test split published with it. In each round, one eighth of the remaining patients is held back to choose the best weights. Images of one patient are never in two parts.
+- **Terahertz** leaves out one tissue sample at a time. The reference is computed: the area where the signal is above 70% of the scan's own scale. No pathologist has marked these scans, so the score says how well the network finds strong signal, not cancer.
+- The comparison methods use no learning. For ultrasound it is the largest dark area near the upper middle (Otsu threshold), with its settings tuned on 80 training images. For terahertz it is the colour rule that made the masks in the first version of this project.
 
-## Introduction
+## Run it
 
-I embarked on this project to segment breast cancer images (EMF/Terahertz scans) effectively. Given the small initial dataset (~73 images), I employed substantial data augmentation to avoid overfitting. The U-Net model, augmented with dilated convolutions in the bottleneck, has proven effective in medical image segmentation tasks due to its encoder-decoder structure and skip connections.
+You need Python 3.10 or newer. A graphics card is not needed to use the app.
 
-### Project Goals
-
-- Convert raw EMF files to a standard image format (PNG).
-- Inspect and augment the dataset to increase variability.
-- Implement a custom U-Net featuring dilated convolutions.
-- Use a combined loss (BCE, Dice, IoU) for robust training.
-- Achieve accurate segmentation on breast cancer images.
-
----
-
-## Dataset Preparation and Exploration
-
-### Mounting Drive and Importing Packages
-
-```python
-from google.colab import drive
-drive.mount('/content/drive')
-
-import numpy as np
-import pandas as pd
-import matplotlib.pyplot as plt
-import seaborn as sns
-import warnings
-warnings.filterwarnings('ignore')
-
-import torch
-import torch.nn as nn
-import torch.optim as optim
-from torch.utils.data import Dataset, DataLoader
-from sklearn.model_selection import train_test_split
-import PIL as pil
+```
+pip install -r requirements.txt
+python -m breastseg
 ```
 
-### Extracting and Converting Data
+Then open http://127.0.0.1:8001. You can look through the examples or use your own image. Images stay on your computer and are not stored.
 
-```python
-!pip install patool
-import patoolib
+## Train it again
 
-hold = '/content/drive/.../Cancer images.rar'
-patoolib.extract_archive(hold, outdir='/content/drive/...')
-
-!apt-get install -y libreoffice
-
-import os
-from glob import glob
-
-def convert_emf_to_png_libreoffice(input_dir, output_dir):
-    emf_files = glob(os.path.join(input_dir, '**/*.emf'), recursive=True)
-    for file_path in emf_files:
-        os.system(f'libreoffice --headless --convert-to png "{file_path}" --outdir "{output_dir}"')
-    print(f"Converted {len(emf_files)} EMF files to PNG format.")
+```
+python -m breastseg.train terahertz --steps 1000
+python -m breastseg.train ultrasound --busbra path/to/BUSBRA --epochs 40
+python -m breastseg.samples --busbra path/to/BUSBRA
 ```
 
----
+On a laptop with a 4 GB graphics card (RTX 3050) this took about 25 minutes for terahertz and 50 minutes for ultrasound. BUS-BRA can be downloaded from [Zenodo](https://zenodo.org/records/8231412). The terahertz scans are already in `data/terahertz`.
 
-## Data Augmentation and Preprocessing
+Tests: `pip install -r requirements-dev.txt`, then `python -m pytest`.
 
-### Creating Augmented Images
+## How it works
 
-```python
-from torchvision import transforms
+The network is a U-Net with dilated convolutions in the middle, which let it see a wide area without losing detail. It has 5.6 million weights and takes a 256 x 256 picture. The loss is 0.4 cross-entropy + 0.4 Dice + 0.2 IoU.
 
-augmentation_transform = transforms.Compose([
-    transforms.RandomHorizontalFlip(p=0.5),
-    transforms.RandomVerticalFlip(p=0.5),
-    transforms.RandomRotation(degrees=15, fill=(128,128,128)),
-    transforms.Pad(padding=20, padding_mode='reflect'),
-    transforms.RandomResizedCrop(size=(256,256), scale=(0.8,1.0)),
-    transforms.ColorJitter(brightness=0.3, contrast=0.3, saturation=0.3, hue=0.1),
-])
-```
+| Path | What it holds |
+| --- | --- |
+| `breastseg/model.py` | The network and the loss |
+| `breastseg/train.py` | Training and cross-validation |
+| `breastseg/thz.py`, `ultrasound.py` | The two datasets |
+| `breastseg/server.py`, `web/` | The app |
+| `results/` | The measured scores, for every image |
+| `docs/` | A copy of the app that needs no server |
+| `notebooks/` | The original notebook and report |
 
-### Dataset Splitting
+## The terahertz scans
 
-```python
-train_paths, temp_paths = train_test_split(image_paths, test_size=0.3, random_state=42)
-val_paths, test_paths = train_test_split(temp_paths, test_size=0.35, random_state=42)
-```
+The original scan files are not public. The 42 scans here were recovered from the pictures in the notebook: each one was straightened and its colours were turned back into signal values with its own colour bar. The network is trained and scored on the pictures as they are in the notebook, which are turned and mirrored. The app shows them upright. They come from 9 tissue samples. Simulated scans are added in training, but never in testing.
 
----
+The first version of this project reported a Dice score of 0.82. That number was too high, because turned and flipped copies of the same scan were in both the training and the test set. It is replaced by the results above. The first version is kept in the [`first-version`](../../tree/first-version) branch.
 
-## Methodology and Architecture
+## Limits
 
-### Custom U-Net Architecture
+This is a research demonstration, not a medical device. It has not been tested in a clinic and must not be used for diagnosis. The ultrasound images come from one country and four types of scanner, so results on other equipment may be lower.
 
-```python
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
+## Credits
 
-class UNet(nn.Module):
-    def __init__(self, in_channels=3, out_channels=1):
-        super(UNet, self).__init__()
-        # Encoder
-        self.enc1 = self.conv_block(in_channels, 64)
-        self.enc2 = self.conv_block(64, 128)
-        self.enc3 = self.conv_block(128, 256)
-        self.enc4 = self.conv_block(256, 512)
-        # Bottleneck with Atrous Convolutions
-        self.bottleneck = nn.Sequential(
-            nn.Conv2d(512, 1024, kernel_size=3, padding=1, dilation=1),
-            nn.BatchNorm2d(1024),
-            nn.LeakyReLU(inplace=True),
-            nn.Conv2d(1024, 1024, kernel_size=3, padding=2, dilation=2),
-            nn.BatchNorm2d(1024),
-            nn.LeakyReLU(inplace=True),
-            nn.Dropout(0.5)
-        )
-```
-
----
-
-## Training the Model
-
-### Loss Function
-
-```python
-class DiceLoss(nn.Module):
-    def __init__(self):
-        super(DiceLoss, self).__init__()
-    def forward(self, preds, targets, smooth=1):
-        preds = torch.sigmoid(preds)
-        intersection = (preds * targets).sum()
-        dice = (2. * intersection + smooth) / (preds.sum() + targets.sum() + smooth)
-        return 1 - dice
-```
-
-### Training Loop
-
-```python
-def train_model(model, train_loader, val_loader, optimizer, num_epochs, device, patience=5):
-    best_val_loss = float('inf')
-    early_stop_counter = 0
-    for epoch in range(1, num_epochs + 1):
-        model.train()
-        train_loss = 0.0
-        for images, masks in train_loader:
-            images, masks = images.to(device), masks.to(device)
-            preds = model(images)
-            loss = combined_loss_with_iou(preds, masks)
-            optimizer.zero_grad()
-            loss.backward()
-            optimizer.step()
-            train_loss += loss.item()
-        train_loss /= len(train_loader)
-```
-
----
-
-## Conclusion
-
-I successfully built an end-to-end **breast cancer image segmentation pipeline** using a U-Net variant that includes dilated convolutions, dropout, batch normalization, and LeakyReLU. The modifications improved segmentation accuracy significantly.
-
-**Final Metrics:** Dice ≈ 0.8166, IoU ≈ 0.7534  
-
-## 📓 Jupyter Notebook
-You can view the full **Google Colab Notebook** for this project [here](notebooks/thz_breastcacner_segmentation_custom_unet.ipynb).
-
-## 🖼️ Example Segmentation Output
-Here’s an example of the model's predictions:
-![Segmentation Output](results/example_output.png)
-
-# The web app version will be released soon .stay tuned.stay jacked.
-### Future Work
-
-- Further hyperparameter tuning.
-- Post-processing with morphological operations.
-- Extending to 3D segmentation.
-
+Ultrasound images: W. Gómez-Flores, M. J. Gregorio-Calas and W. C. de Albuquerque Pereira, "BUS-BRA: A breast ultrasound dataset for assessing computer-aided diagnosis systems", *Medical Physics*, 2024. The licence is in `data/ultrasound/LICENSE.txt`.
+Headings are set in Libre Baskerville (SIL Open Font License, in `web/fonts`).
